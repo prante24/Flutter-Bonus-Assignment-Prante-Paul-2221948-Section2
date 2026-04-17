@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_ui_class/data/dummy_data.dart';
 import 'package:flutter_ui_class/models/card_data_model.dart';
 import 'package:flutter_ui_class/providers/task_management_provider.dart';
 import 'package:flutter_ui_class/utils/validators.dart';
@@ -23,31 +22,26 @@ class _AddTaskPageState extends State<AddTaskPage> {
 
   final _formKey = GlobalKey<FormState>();
 
-  late TaskManagementProvider taskProvider;
-
-  @override
-  void initState() {
-    taskProvider = Provider.of<TaskManagementProvider>(context, listen: false);
-    super.initState();
-  }
-
   @override
   void dispose() {
-    _titleController.clear();
-    _assignedToController.clear();
-    _phoneNumberController.clear();
-    _passwordController.clear();
-    _descriptionController.clear();
+    _titleController.dispose();
+    _assignedToController.dispose();
+    _phoneNumberController.dispose();
+    _passwordController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final taskProvider = Provider.of<TaskManagementProvider>(context, listen: false);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text("Add Task"),
+        title: const Text("Add Task"),
         backgroundColor: Colors.purpleAccent,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: _formKey,
@@ -56,32 +50,25 @@ class _AddTaskPageState extends State<AddTaskPage> {
               CoreInputField(
                 controller: _titleController,
                 keyboardType: TextInputType.text,
-                maxLines: 1,
                 labelText: "Task Title",
                 validator: CustomValidators.validateTaskTitle,
               ),
-
               const SizedBox(height: 20),
               CoreInputField(
                 controller: _assignedToController,
                 keyboardType: TextInputType.text,
-                maxLines: 1,
                 labelText: "Assigned To",
                 validator: CustomValidators.validateAssignedTo,
               ),
-
               const SizedBox(height: 20),
               CoreInputField(
                 controller: _phoneNumberController,
                 keyboardType: TextInputType.phone,
-                maxLines: 1,
                 labelText: "Phone Number",
                 validator: CustomValidators.validatePhoneNumber,
               ),
-
               const SizedBox(height: 20),
               PasswordInputFiled(controller: _passwordController),
-
               const SizedBox(height: 40),
               CoreInputField(
                 controller: _descriptionController,
@@ -94,42 +81,69 @@ class _AddTaskPageState extends State<AddTaskPage> {
           ),
         ),
       ),
-
       bottomNavigationBar: Container(
-        padding: EdgeInsets.symmetric(horizontal: 30, vertical: 30),
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 30),
         child: ElevatedButton(
-          onPressed: () {
+          onPressed: () async {
             if (_formKey.currentState!.validate()) {
-              final String taskDetails =
-                  "Assigned to: ${_assignedToController.text} \nPhone: ${_phoneNumberController.text} \nDescription: ${_descriptionController.text} \n \n The task Password is ${_passwordController.text}";
-
-              taskProvider.addTaskExternal(
-                CardDataModel(
-                  title: _titleController.text,
-                  subtitle: taskDetails,
+              // 1. Show the Loading Dialog
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => const Center(
+                  child: CircularProgressIndicator(color: Colors.purpleAccent),
                 ),
               );
 
-              Navigator.of(context).pop();
+              try {
+                final String taskDetails =
+                    "Assigned to: ${_assignedToController.text} \nPhone: ${_phoneNumberController.text} \nDescription: ${_descriptionController.text}";
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    "Task added successfully!,",
-                    style: TextStyle(color: Colors.white),
+                // 2. Save to Firebase
+                await taskProvider.addTaskExternal(
+                  CardDataModel(
+                    title: _titleController.text,
+                    subtitle: taskDetails,
                   ),
-                  backgroundColor: Colors.green,
-                ),
-              );
+                );
+
+                // Small delay to let the UI breathe
+                await Future.delayed(const Duration(milliseconds: 500));
+
+                if (!mounted) return;
+
+                // 3. Close Loading Dialog
+                Navigator.pop(context);
+
+                // 4. Go back to Main Screen
+                Navigator.pop(context);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Task added successfully!"),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } catch (e) {
+                // IMPORTANT: Close the loading dialog if an error happens!
+                if (mounted) Navigator.pop(context);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("Firebase Error: $e"),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             }
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.purpleAccent,
             foregroundColor: Colors.white,
-            padding: EdgeInsets.symmetric(vertical: 16),
-            textStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          child: Text("Add Task"),
+          child: const Text("Add Task"),
         ),
       ),
     );
